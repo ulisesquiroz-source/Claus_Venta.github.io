@@ -2,8 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<title>Claus Ventas - Tienda en Línea</title>
-
+<title>Claus Ventas - Tienda en Línea (MSI + Pagos + Modelos)</title>
 <style>
     body { font-family: Arial, sans-serif; margin: 0; background: #f3f3f3; }
     header { background: #b30000; color:white; padding:20px; text-align:center; }
@@ -25,17 +24,16 @@
     button:hover { background:#7a0000; }
 
     #carritoBox {
-        position:fixed; top:0; right:-400px; width:350px; height:100%;
+        position:fixed; top:0; right:-400px; width:400px; height:100%;
         background:white; padding:20px; transition:.4s; overflow-y:auto;
-        border-left:4px solid #b30000;
+        border-left:4px solid #b30000; z-index: 1000;
     }
 
     #avisos {
         background:#ffe09b; padding:10px; display:none; text-align:center;
     }
 
-    /* Estilos formulario tarjeta */
-    .tarjetaBox input {
+    .tarjetaBox input, .configBox input {
         width:100%; padding:8px; margin-top:5px; margin-bottom:10px;
         border-radius:5px; border:1px solid #aaa;
     }
@@ -59,17 +57,31 @@
         border-radius:5px; margin-top:10px; cursor:pointer;
     }
     #popupApartado button:hover { background:#7a0000; }
-</style>
-</head>
 
+    /* Modal para modelos */
+    #modalModelos {
+        position:fixed; inset:0; background: rgba(0,0,0,0.6); display:none; align-items:center; justify-content:center; z-index:9998;
+    }
+    #modalModelos .card {
+        background:#fff; padding:20px; border-radius:8px; max-width:900px; width:95%; max-height:90vh; overflow:auto;
+    }
+    #configPanel {
+        background:#fff; padding:12px; border-radius:8px; margin:12px; border:1px solid #ddd;
+    }
+</style>
+
+<!-- SDK MERCADO PAGO -->
+<script src="https://sdk.mercadopago.com/js/v2"></script>
+<!-- SDK PAYPAL (usa tu Client ID real) -->
+<script src="https://www.paypal.com/sdk/js?client-id=AZ_FAKE_CLIENT_ID&currency=MXN"></script>
+
+</head>
 <body>
 
 <header>
     <h1>🛍️ CLAUS VENTAS</h1>
-
     <div class="top-bar">
         <input id="buscador" type="text" placeholder="Buscar productos..." onkeyup="buscar()">
-
         <select id="filtroMarca" onchange="filtrarMarca()">
             <option value="todos">Todas las marcas</option>
             <option>Calvin Klein</option>
@@ -84,12 +96,28 @@
             <option>Adidas</option>
             <option>Zara</option>
         </select>
-
         <button onclick="toggleCarrito()">🛒 Carrito</button>
     </div>
 </header>
 
 <div id="avisos"></div>
+
+<!-- Panel de configuración (solo demo) -->
+<div style="display:flex; justify-content:center;">
+    <div id="configPanel">
+        <h3>Configuración de cobros (demo)</h3>
+        <div class="configBox">
+            <label>Stripe Publishable Key:</label>
+            <input id="cfg_stripe_pk" placeholder="pk_live_..." />
+            <label>MercadoPago Public Key / Access Token:</label>
+            <input id="cfg_mp_token" placeholder="TEST_ACCESS_TOKEN" />
+            <label>PayPal Client ID:</label>
+            <input id="cfg_paypal_client" placeholder="AZ...-client-id" />
+            <button onclick="guardarConfig()">Guardar configuración</button>
+            <button onclick="borrarConfig()" style="background:#777; margin-top:6px;">Borrar configuración</button>
+        </div>
+    </div>
+</div>
 
 <!-- POP-UP APARTADO -->
 <div id="popupApartado">
@@ -103,50 +131,37 @@
 
 <div id="listaProductos" class="productos"></div>
 
-<script>
+<!-- Modal modelos -->
+<div id="modalModelos">
+    <div class="card">
+        <button onclick="cerrarModalModelos()" style="float:right;">Cerrar ✖</button>
+        <h3 id="modalTitulo">Modelos</h3>
+        <div id="galeriaModelos" style="display:flex; gap:10px; flex-wrap:wrap;"></div>
+    </div>
+</div>
 
-// ====================== CATÁLOGO ======================
+<script>
+// ====================== PRODUCTOS ======================
 let productos = [
-    {marca:"Calvin Klein", nombre:"Tenis Calvin Klein Blancos", precio:2100, tallas:["25","26","27"], tipo:"tenis"},
-    {marca:"Calvin Klein", nombre:"Playera Calvin Klein Logo", precio:780, tallas:["S","M","L"], tipo:"playera"},
-    {marca:"Calvin Klein", nombre:"Abrigo Calvin Klein Mujer", precio:2400, tallas:["S","M","L"], tipo:"chamarra"},
-    {marca:"Calvin Klein", nombre:"Perfume Calvin Klein One", precio:1300, tallas:["100ml"], tipo:"perfume"},
-    {marca:"Michael Kors", nombre:"Bolsa Michael Kors Jet Set", precio:3500, tallas:["Única"], tipo:"bolsa"},
-    {marca:"Michael Kors", nombre:"Tenis Michael Kors Mujer", precio:2500, tallas:["24","25","26"], tipo:"tenis"},
-    {marca:"Michael Kors", nombre:"Perfume MK Gold", precio:1500, tallas:["100ml"], tipo:"perfume"},
-    {marca:"Lacoste", nombre:"Tenis Lacoste Court Line", precio:2300, tallas:["26","27","28"], tipo:"tenis"},
-    {marca:"Lacoste", nombre:"Chamarra Lacoste Verde", precio:1900, tallas:["M","L"], tipo:"chamarra"},
-    {marca:"Lacoste", nombre:"Perfume Lacoste Blanc", precio:1400, tallas:["100ml"], tipo:"perfume"},
-    {marca:"Guess", nombre:"Bolsa Guess Rosa", precio:1700, tallas:["Única"], tipo:"bolsa"},
-    {marca:"Guess", nombre:"Tenis Guess Urban", precio:2000, tallas:["25","26"], tipo:"tenis"},
-    {marca:"Guess", nombre:"Perfume Guess Seductive", precio:1200, tallas:["100ml"], tipo:"perfume"},
-    {marca:"Polo", nombre:"Playera Polo Azul", precio:900, tallas:["S","M","L"], tipo:"playera"},
-    {marca:"Polo", nombre:"Chamarra Polo Roja", precio:1800, tallas:["M","L"], tipo:"chamarra"},
-    {marca:"Karl Lagerfeld", nombre:"Tenis Karl Lagerfeld Chunky", precio:2600, tallas:["24","25"], tipo:"tenis"},
-    {marca:"Karl Lagerfeld", nombre:"Bolsa Karl Lagerfeld Original", precio:2900, tallas:["Única"], tipo:"bolsa"},
-    {marca:"Tommy Hilfiger", nombre:"Playera Tommy Azul", precio:1400, tallas:["S","M","L"], tipo:"playera"},
-    {marca:"Tommy Hilfiger", nombre:"Sudadera Tommy Azul", precio:1900, tallas:["M","L"], tipo:"sudadera"},
-    {marca:"Armani", nombre:"Perfume Acqua Di Gio", precio:2200, tallas:["100ml"], tipo:"perfume"},
-    {marca:"Armani", nombre:"Tenis Armani Exchange Premium", precio:2600, tallas:["26","27","28"], tipo:"tenis"},
-    {marca:"Nike", nombre:"Tenis Nike Air Force", precio:2300, tallas:["26","27","28"], tipo:"tenis"},
-    {marca:"Nike", nombre:"Chamarra Nike Negra", precio:1800, tallas:["M","L"], tipo:"chamarra"},
-    {marca:"Adidas", nombre:"Tenis Adidas Superstar", precio:2000, tallas:["26","27","28"], tipo:"tenis"},
-    {marca:"Adidas", nombre:"Playera Adidas Negra", precio:850, tallas:["S","M","L"], tipo:"playera"},
-    {marca:"Zara", nombre:"Chamarra Zara Mujer", precio:1600, tallas:["S","M","L"], tipo:"chamarra"},
-    {marca:"Zara", nombre:"Tenis Zara Urban", precio:1500, tallas:["24","25","26"], tipo:"tenis"},
+    {id:1, marca:"Calvin Klein", nombre:"Tenis Calvin Klein Blancos", precio:2100, tallas:["25","26","27"], tipo:"tenis"},
+    {id:2, marca:"Calvin Klein", nombre:"Playera Calvin Klein Logo", precio:780, tallas:["S","M","L"], tipo:"playera"},
+    {id:3, marca:"Michael Kors", nombre:"Bolsa Michael Kors Jet Set", precio:3500, tallas:["Única"], tipo:"bolsa"},
+    {id:4, marca:"Nike", nombre:"Tenis Nike Air Max", precio:3200, tallas:["25","26","27","28"], tipo:"tenis"},
+    {id:5, marca:"Adidas", nombre:"Sudadera Adidas Originals", precio:1200, tallas:["S","M","L","XL"], tipo:"sudadera"},
 ];
 
-// ====================== MOSTRAR PRODUCTOS ======================
+// ====================== RENDER ======================
 function renderProductos(lista){
     document.getElementById("listaProductos").innerHTML = lista.map(p => `
         <div class="item">
-            <img src="https://via.placeholder.com/260x320?text=${encodeURIComponent(p.nombre)}">
+            <img src="https://via.placeholder.com/260x320?text=${encodeURIComponent(p.nombre)}" alt="${p.nombre}">
             <h3>${p.nombre}</h3>
             <p><b>Marca:</b> ${p.marca}</p>
             <p><b>Tallas:</b> ${p.tallas.join(", ")}</p>
             <p><b>Precio:</b> $${p.precio}</p>
-            <button onclick="agregarCarrito('${p.nombre}',${p.precio})">Agregar</button>
+            <button onclick="agregarCarrito(${p.id})">Agregar</button>
             <button onclick="apartado('${p.nombre}',${p.precio})">Apartar 50%</button>
+            <button onclick="verModelos(${p.id})" style="background:#0066cc;">Ver modelos</button>
         </div>
     `).join("");
 }
@@ -156,30 +171,9 @@ renderProductos(productos);
 function buscar(){
     let texto = document.getElementById("buscador").value.toLowerCase();
     if(texto.trim()===""){ renderProductos(productos); return; }
-
-    let equivalencias = {
-        "tenis": ["tenis","sneakers","zapatos","calzado"],
-        "bolsa": ["bolsa","bolsos","bag","cartera"],
-        "perfume": ["perfume","fragancia","fragancias","colonia"],
-        "chamarra": ["chamarra","chamarras","abrigo","chaqueta","coat"],
-        "playera": ["playera","playeras","camiseta","t-shirt"],
-        "sudadera": ["sudadera","hoodie","sueter"],
-        "jeans": ["jeans","pantalon","pantalones"],
-    };
-
-    let tipoDetectado = null;
-    for(let tipo in equivalencias){
-        for(let palabra of equivalencias[tipo]){
-            if(texto.includes(palabra)){ tipoDetectado = tipo; }
-        }
-    }
-
     let resultados = productos.filter(p =>
-        p.nombre.toLowerCase().includes(texto) ||
-        p.marca.toLowerCase().includes(texto) ||
-        (tipoDetectado && p.tipo.includes(tipoDetectado))
+        p.nombre.toLowerCase().includes(texto) || p.marca.toLowerCase().includes(texto)
     );
-
     renderProductos(resultados);
 }
 
@@ -195,119 +189,128 @@ function toggleCarrito(){
     let box = document.getElementById("carritoBox");
     box.style.right = box.style.right=="0px" ? "-400px" : "0px"; 
 }
-function agregarCarrito(nombre,precio){ carrito.push({nombre,precio}); mostrarCarrito(); }
-function mostrarCarrito(){
-    let html="";
-    carrito.forEach((p,i)=>{ html += `<p>${p.nombre} - $${p.precio} <button onclick="borrar(${i})">X</button></p>`; });
-    document.getElementById("carritoItems").innerHTML = html;
-    let total = carrito.reduce((s,p)=>s+p.precio,0);
-    document.getElementById("totalCarrito").innerText = total;
-}
-function borrar(i){ carrito.splice(i,1); mostrarCarrito(); }
-
-// ===================== SIMULACIÓN DE PAGO =====================
-function pagar(){
-    let num = document.getElementById("tarjeta").value;
-    let mes = document.getElementById("mes").value;
-    let ano = document.getElementById("ano").value;
-    let cvv = document.getElementById("cvv").value;
-    if(num.length !== 16){ alert("Número de tarjeta inválido."); return; }
-    if(cvv.length !== 3){ alert("CVV incorrecto."); return; }
-    alert("Pago aprobado ✔\nCompra realizada con éxito.");
-    carrito = [];
+function agregarCarrito(id){
+    let p = productos.find(x=>x.id===id);
+    carrito.push({id:p.id,nombre:p.nombre,precio:p.precio, cuotas:1});
     mostrarCarrito();
 }
-
-// ====================== APARTADOS CON POP-UP ======================
-let apartados = [];
-
-function cerrarPopup() {
-    document.getElementById('popupApartado').style.display = 'none';
-}
-
-function apartado(nombre, precio){
-    let fecha = new Date();
-    fecha.setDate(fecha.getDate()+3);
-
-    let celular = document.getElementById("celularApartado").value;
-    let correo = document.getElementById("correoApartado").value;
-
-    apartados.push({nombre, precio, limite: fecha, celular, correo});
-
-    let popup = document.getElementById("popupApartado");
-    document.getElementById("mensajeApartado").innerHTML = `Producto apartado: <b>${nombre}</b><br>Tienes 3 días para liquidar.`;
-    popup.style.display = "block";
-
-    // Simulación recordatorio
-    setTimeout(()=>{  
-        popup.innerHTML = `<p>⏰ Recordatorio: Tu apartado de <b>${nombre}</b> está por vencer.<br>Te queda 1 día para liquidar.</p>
-        <button onclick="cerrarPopup()">Cerrar</button>`;
-        popup.style.display = "block";
-
-        // Simulación de envío de SMS y correo
-        enviarAvisoSMS(celular, nombre);
-        enviarAvisoCorreo(correo, nombre);
-
-    }, 5000);
-}
-
-// Funciones simuladas para enviar SMS y correo
-function enviarAvisoSMS(celular, producto){
-    console.log(`Simulación: Enviar SMS a ${celular} sobre ${producto}`);
-}
-
-function enviarAvisoCorreo(correo, producto){
-    console.log(`Simulación: Enviar correo a ${correo} sobre ${producto}`);
-}
-
-// Avisos automáticos cada 60s
-setInterval(()=>{
-    let hoy = new Date();
-    let avisos = "";
-    let mostrar = false;
-
-    apartados.forEach(a=>{
-        let dias = Math.ceil((a.limite - hoy)/(1000*60*60*24));
-        if(dias <= 2){
-            mostrar = true;
-            avisos += `<p><b>Aviso:</b> ${a.nombre} se debe liquidar en ${dias} días.</p>`;
-        }
+function mostrarCarrito(){
+    let html="";
+    carrito.forEach((p,i)=>{ 
+        html += `<div style="border-bottom:1px solid #eee;padding:8px 0;">
+            <b>${p.nombre}</b><br>$${p.precio} 
+            <div style="margin-top:6px;">
+                <label>Meses sin intereses:</label>
+                <select onchange="setCuotas(${i}, this.value)">
+                    <option value="1" ${p.cuotas==1?'selected':''}>1 pago</option>
+                    <option value="3" ${p.cuotas==3?'selected':''}>3 meses</option>
+                    <option value="6" ${p.cuotas==6?'selected':''}>6 meses</option>
+                </select>
+            </div>
+        </div>`; 
     });
+    if(carrito.length===0) html="<p>Carrito vacío</p>";
+    document.getElementById("carritoItems").innerHTML = html;
 
-    document.getElementById("avisos").innerHTML = avisos;
-    document.getElementById("avisos").style.display = mostrar ? "block" : "none";
+    // Actualizar total
+    let total = carrito.reduce((s,p)=>s+p.precio,0);
+    document.getElementById("totalCarrito").innerText = total.toFixed(2);
 
-},60000);
+    // Actualizar botones de pago dinámicamente
+    initMercadoPago(total);
+    initPayPal(total);
+}
+function setCuotas(i, val){ carrito[i].cuotas=parseInt(val); mostrarCarrito(); }
 
-</script>
+// ====================== APARTADOS ======================
+let apartados=[];
+function cerrarPopup(){ document.getElementById("popupApartado").style.display='none'; }
+function apartado(nombre, precio){
+    let fecha = new Date(); fecha.setDate(fecha.getDate()+3);
+    let celular=document.getElementById("celularApartado").value;
+    let correo=document.getElementById("correoApartado").value;
+    apartados.push({nombre, precio, limite:fecha, celular, correo});
+    let popup=document.getElementById("popupApartado");
+    document.getElementById("mensajeApartado").innerHTML=`Producto apartado: <b>${nombre}</b><br>Tienes 3 días para liquidar.`;
+    popup.style.display="block";
+}
 
-<!-- CARRITO -->
+// ====================== CONFIG ======================
+function guardarConfig(){
+    let cfg={
+        stripe_pk:document.getElementById("cfg_stripe_pk").value.trim(),
+        mp_token:document.getElementById("cfg_mp_token").value.trim(),
+        paypal_client:document.getElementById("cfg_paypal_client").value.trim()
+    };
+    localStorage.setItem("claus_config", JSON.stringify(cfg));
+}
+function leerConfig(){
+    let raw = localStorage.getItem("claus_config");
+    return raw ? JSON.parse(raw) : {stripe_pk:"", mp_token:"", paypal_client:""};
+}
+function borrarConfig(){ localStorage.removeItem("claus_config"); }
+
+// ====================== MODAL MODELOS ======================
+function verModelos(productId){
+    let p=productos.find(x=>x.id===productId);
+    if(!p) return;
+    document.getElementById("modalTitulo").innerText=`Modelos usando: ${p.nombre}`;
+    let gal=document.getElementById("galeriaModelos"); gal.innerHTML="";
+    for(let i=0;i<6;i++){
+        let src=`https://source.unsplash.com/600x800/?fashion,${encodeURIComponent(p.tipo)}&sig=${Math.random()}`;
+        let img=document.createElement("img");
+        img.src=src; img.style.width="30%"; img.style.borderRadius="6px"; img.style.margin="5px"; gal.appendChild(img);
+    }
+    document.getElementById("modalModelos").style.display="flex";
+}
+function cerrarModalModelos(){ document.getElementById("modalModelos").style.display="none"; }
+
+// ====================== CARRITO BOX HTML ======================
+document.write(`
 <div id="carritoBox">
     <h2>Carrito Claus Ventas</h2>
     <div id="carritoItems"></div>
     <h3>Total: $<span id="totalCarrito">0</span></h3>
     <hr>
     <h3>Métodos de pago</h3>
-    <ul>
-        <li>💳 Tarjeta (Visa/Mastercard)</li>
-        <li>🏦 Transferencia</li>
-        <li>📦 Pago en Oxxo</li>
-        <li>🅿 PayPal</li>
-    </ul>
-
-    <h3>Simulación de pago con tarjeta</h3>
-    <div class="tarjetaBox">
-        <label>Número de tarjeta:</label>
-        <input id="tarjeta" type="text" maxlength="16" placeholder="1111 2222 3333 4444">
-        <label>Mes:</label>
-        <input id="mes" type="text" maxlength="2" placeholder="MM">
-        <label>Año:</label>
-        <input id="ano" type="text" maxlength="2" placeholder="AA">
-        <label>CVV:</label>
-        <input id="cvv" type="text" maxlength="3" placeholder="123">
-        <button onclick="pagar()">Pagar ahora</button>
-    </div>
+    <h4>Mercado Pago</h4>
+    <div id="mp-container"></div>
+    <h4>PayPal</h4>
+    <div id="paypal-button-container"></div>
 </div>
+`);
+
+// ====================== MERCADO PAGO Y PAYPAL ======================
+function initMercadoPago(total){
+    document.getElementById("mp-container").innerHTML=""; // limpiar
+    const mpKey = leerConfig().mp_token || "TEST-1234abcd";
+    const mp = new MercadoPago(mpKey, {locale:"es-MX"});
+    mp.bricks().create("wallet", "mp-container", {
+        initialization: { preferenceId: "TEST-9999aaaa-8888bbbb" } // demo
+    });
+}
+
+function initPayPal(total){
+    document.getElementById("paypal-button-container").innerHTML="";
+    paypal.Buttons({
+        createOrder:function(data,actions){
+            return actions.order.create({
+                purchase_units:[{amount:{value:total.toFixed(2), currency_code:"MXN"}}]
+            });
+        },
+        onApprove:function(data,actions){
+            return actions.order.capture().then(function(details){
+                alert("Pago completado por: "+details.payer.name.given_name);
+                carrito=[];
+                mostrarCarrito();
+            });
+        }
+    }).render('#paypal-button-container');
+}
+
+// Inicializar carrito
+mostrarCarrito();
+</script>
 
 </body>
 </html>
